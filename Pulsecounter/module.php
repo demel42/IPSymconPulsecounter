@@ -135,7 +135,6 @@ class Pulsecounter extends IPSModule
                     }
                     break;
                 case self::$PULSECOUNTER_WATER:
-                    $use = true;
                     $desc_a = 'Water meter';
                     $prof_a = 'Pulsecounter.m3';
                     $use_a = true;
@@ -291,12 +290,17 @@ class Pulsecounter extends IPSModule
 
     public function ReceiveData($msg)
     {
-        $jmsg = json_decode($msg, true);
-        $data = $jmsg['Buffer'];
+        $jmsg = @json_decode((string) $msg, true);
+        if ($jmsg == false) {
+            $this->SendDebug(__FUNCTION__, 'unable to decode msg=' . $msg, 0);
+            return;
+        }
+        $data = (string) ($jmsg['Buffer'] ?? '');
+        $client = ($jmsg['ClientIP'] ?? '') . ':' . ($jmsg['ClientPort'] ?? '');
 
-        switch ((int) $jmsg['Type']) {
+        switch ((int) ($jmsg['Type'] ?? -1)) {
             case 0: /* Data */
-                $this->SendDebug(__FUNCTION__, $jmsg['ClientIP'] . ':' . $jmsg['ClientPort'] . ' => received: ' . $data, 0);
+                $this->SendDebug(__FUNCTION__, $client . ' => received: ' . $data, 0);
                 $rdata = $this->GetMultiBuffer('Data');
                 if (substr($data, -1) == chr(4)) {
                     $ndata = $rdata . substr($data, 0, -1);
@@ -305,16 +309,18 @@ class Pulsecounter extends IPSModule
                 }
                 break;
             case 1: /* Connected */
-                $this->SendDebug(__FUNCTION__, $jmsg['ClientIP'] . ':' . $jmsg['ClientPort'] . ' => connected', 0);
+                $this->SendDebug(__FUNCTION__, $client . ' => connected', 0);
                 $ndata = '';
                 break;
             case 2: /* Disconnected */
-                $this->SendDebug(__FUNCTION__, $jmsg['ClientIP'] . ':' . $jmsg['ClientPort'] . ' => disonnected', 0);
+                $this->SendDebug(__FUNCTION__, $client . ' => disconnected', 0);
                 $rdata = $this->GetMultiBuffer('Data');
                 if ($rdata != '') {
-                    $jdata = json_decode($rdata, true);
-                    if ($jdata == '') {
+                    $jdata = @json_decode($rdata, true);
+                    if (is_array($jdata) == false) {
                         $this->SendDebug(__FUNCTION__, 'json_error=' . json_last_error_msg() . ', data=' . $rdata, 0);
+                    } elseif ($this->CheckStatus() == self::$STATUS_INVALID) {
+                        $this->SendDebug(__FUNCTION__, 'instance is inactive, skip', 0);
                     } else {
                         $this->ProcessData($jdata);
                     }
@@ -323,7 +329,7 @@ class Pulsecounter extends IPSModule
                 break;
             default:
                 $this->SendDebug(__FUNCTION__, 'unknown Type, jmsg=' . print_r($jmsg, true), 0);
-                break;
+                return;
         }
         $this->SetMultiBuffer('Data', $ndata);
     }
@@ -337,26 +343,30 @@ class Pulsecounter extends IPSModule
         $systeminfo = $this->GetArrayElem($jdata, 'Systeminfo', '');
         $this->SendDebug(__FUNCTION__, 'Systeminfo=' . print_r($systeminfo, true), 0);
 
-        $s = $this->GetArrayElem($jdata, 'Systeminfo.zeitpunkt', '');
+        $s = (string) $this->GetArrayElem($jdata, 'Systeminfo.zeitpunkt', '');
         if (preg_match('#^([0-9]+)\.([0-9]+)\.([0-9]+) /([0-9]+)h([0-9]+)$#', $s, $r)) {
-            $tstamp = strtotime($r[1] . '-' . $r[2] . '-' . $r[3] . ' ' . $r[4] . ':' . $r[5] . ':00');
+            $tstamp = (int) strtotime($r[1] . '-' . $r[2] . '-' . $r[3] . ' ' . $r[4] . ':' . $r[5] . ':00');
+            $this->SetValue('LastMeasurement', $tstamp);
         } else {
             $this->SendDebug(__FUNCTION__, 'unable to decode date "' . $s . '"', 0);
             $tstamp = 0;
         }
-        $this->SetValue('LastMeasurement', $tstamp);
 
-        $uptime = $this->GetArrayElem($jdata, 'Systeminfo.sec_seit_reset', '');
-        $this->SetValue('Uptime', $uptime);
+        $uptime = $this->GetArrayElem($jdata, 'Systeminfo.sec_seit_reset', '', $fnd);
+        if ($fnd) {
+            $this->SetValue('Uptime', (int) $uptime);
+        }
 
-        $rssi = $this->GetArrayElem($jdata, 'Systeminfo.WLAN_Signal_dBm', '');
-        $this->SetValue('WifiStrength', $rssi);
+        $rssi = $this->GetArrayElem($jdata, 'Systeminfo.WLAN_Signal_dBm', '', $fnd);
+        if ($fnd) {
+            $this->SetValue('WifiStrength', (int) $rssi);
+        }
 
         $this->SendDebug(__FUNCTION__, 'modultyp=' . $modultyp . ', measure=' . date('d.m.Y H:i:s', $tstamp) . ', rssi=' . $rssi . ', uptime=' . $uptime . 's', 0);
 
         $condensing_value = $this->ReadPropertyFloat('condensing_value');
 
-        $vars = $this->GetArrayElem($jdata, 'vars', '');
+        $vars = (array) $this->GetArrayElem($jdata, 'vars', []);
         $this->SendDebug(__FUNCTION__, 'vars=' . print_r($vars, true), 0);
         foreach ($vars as $var) {
             $ident = $this->GetArrayElem($var, 'homematic_name', '');
@@ -407,7 +417,14 @@ class Pulsecounter extends IPSModule
 
     private function RecalcGasEnergy()
     {
-        $archivID = ((array) IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}'))[0];
+        $archivIDs = (array) IPS_GetInstanceListByModuleID('{43192F0B-135B-4CE7-A0A7-1475603F3060}');
+        if ($archivIDs == []) {
+            $s = 'no archive instance found';
+            $this->SendDebug(__FUNCTION__, $s, 0);
+            $this->PopupMessage($s);
+            return;
+        }
+        $archivID = $archivIDs[0];
         $avars = AC_GetAggregationVariables($archivID, false);
 
         $condensing_value = $this->ReadPropertyFloat('condensing_value');
@@ -425,14 +442,14 @@ class Pulsecounter extends IPSModule
             if ($varID_src == false) {
                 $s = 'missing source variable "' . $ident_src . '"';
                 $this->SendDebug(__FUNCTION__, $s, 0);
-                $msg .= $s;
+                $msg .= $s . PHP_EOL;
                 continue;
             }
             $this->SendDebug(__FUNCTION__, 'source variable "' . $ident_src . '" has id ' . $varID_src, 0);
             if (AC_GetLoggingStatus($archivID, $varID_src) == false || AC_GetAggregationType($archivID, $varID_src) != 1 /* Zähler */) {
-                $s = 'missing source variable "' . $ident_src . '" isn\'t logged as counter';
+                $s = 'source variable "' . $ident_src . '" isn\'t logged as counter';
                 $this->SendDebug(__FUNCTION__, $s, 0);
-                $msg .= $s;
+                $msg .= $s . PHP_EOL;
                 continue;
             }
 
@@ -441,20 +458,16 @@ class Pulsecounter extends IPSModule
             if ($varID_dst == false) {
                 $s = 'missing destination variable "' . $ident_dst . '"';
                 $this->SendDebug(__FUNCTION__, $s, 0);
-                $msg .= $s;
+                $msg .= $s . PHP_EOL;
                 continue;
             }
             $this->SendDebug(__FUNCTION__, 'destination variable "' . $ident_dst . '" has id ' . $varID_dst, 0);
             if (AC_GetLoggingStatus($archivID, $varID_dst) == false || AC_GetAggregationType($archivID, $varID_dst) != 1 /* Zähler */) {
-                $s = 'missing destination variable "' . $ident_dst . '" isn\'t logged as counter';
+                $s = 'destination variable "' . $ident_dst . '" isn\'t logged as counter';
                 $this->SendDebug(__FUNCTION__, $s, 0);
-                $msg .= $s;
+                $msg .= $s . PHP_EOL;
                 continue;
             }
-
-            $this->SendDebug(__FUNCTION__, 'delete all values from destination variable "' . $ident_dst . '"', 0);
-            $old_num = AC_DeleteVariableData($archivID, $varID_dst, 0, time());
-            $msg .= 'deleted all (' . $old_num . ') from destination variable "' . $ident_dst . '"' . PHP_EOL;
 
             $firstTime = 0;
             $lastTime = 0;
@@ -471,26 +484,46 @@ class Pulsecounter extends IPSModule
                     break;
                 }
             }
-            $dst_val = [];
-            for ($start = $firstTime; $start < $lastTime; $start = $end + 1) {
-                $end = $start + (24 * 60 * 60 * 30) - 1;
+            if ($firstTime == 0 || $lastTime == 0) {
+                $s = 'no archived values of source variable "' . $ident_src . '"';
+                $this->SendDebug(__FUNCTION__, $s, 0);
+                $msg .= $s . PHP_EOL;
+                continue;
+            }
 
-                $src_val = (array) AC_GetLoggedValues($archivID, $varID_src, $start, $end, 0);
+            // AC_GetLoggedValues() liefert max. 10000 Werte (neueste zuerst), daher abschnittsweise rückwärts lesen
+            $max_values = 10000;
+            $dst_val = [];
+            $end = $lastTime;
+            while ($end >= $firstTime) {
+                $src_val = (array) AC_GetLoggedValues($archivID, $varID_src, $firstTime, $end, $max_values);
+                $cnt = count($src_val);
+                $this->SendDebug(__FUNCTION__, 'start=' . date('d.m.Y H:i:s', $firstTime) . ', end=' . date('d.m.Y H:i:s', $end) . ', count=' . $cnt, 0);
+                if ($cnt == 0) {
+                    break;
+                }
                 foreach ($src_val as $val) {
                     $dst_val[] = [
                         'TimeStamp' => $val['TimeStamp'],
                         'Value'     => $val['Value'] * $condensing_value,
                     ];
                 }
-                $this->SendDebug(__FUNCTION__, 'start=' . date('d.m.Y H:i:s', $start) . ', end=' . date('d.m.Y H:i:s', $end) . ', count=' . count($src_val), 0);
+                if ($cnt < $max_values) {
+                    break;
+                }
+                $end = (int) $src_val[$cnt - 1]['TimeStamp'] - 1;
             }
             $dst_num = count($dst_val);
+
+            $this->SendDebug(__FUNCTION__, 'delete all values from destination variable "' . $ident_dst . '"', 0);
+            $old_num = AC_DeleteVariableData($archivID, $varID_dst, 0, time());
+            $msg .= 'deleted all (' . $old_num . ') from destination variable "' . $ident_dst . '"' . PHP_EOL;
 
             $this->SendDebug(__FUNCTION__, 'add ' . $dst_num . ' values', 0);
             if (AC_AddLoggedValues($archivID, $varID_dst, $dst_val) == false) {
                 $s = 'add ' . $dst_num . ' values to destination variable "' . $ident_dst . '" failed';
                 $this->SendDebug(__FUNCTION__, $s, 0);
-                $msg .= $s;
+                $msg .= $s . PHP_EOL;
                 continue;
             }
 
@@ -500,7 +533,7 @@ class Pulsecounter extends IPSModule
             if (AC_ReAggregateVariable($archivID, $varID_dst) == false) {
                 $s = 're-aggregate destination variable "' . $ident_dst . '" failed';
                 $this->SendDebug(__FUNCTION__, $s, 0);
-                $msg .= $s;
+                $msg .= $s . PHP_EOL;
                 continue;
             }
 
