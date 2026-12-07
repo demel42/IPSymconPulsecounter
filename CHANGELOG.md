@@ -1,5 +1,12 @@
 # Versions-Historie
 
+- 1.18.1 @ 07.12.2026 12:53
+  - Fix: Schreibfehler in der Dokumentation
+  - update submodule CommonStubs
+    - Neu: MaskSecrets() zum Ausblenden von Geheimnissen im Debug
+    - Neu: GetOAuthState(), CheckOAuthState(), ClearOAuthState()
+    - Fix: UnregisterHook(); Tippfehler im Funktionsnamen UnregisterOAuth()
+
 - 1.18 @ 01.12.2026 08:26
   - Fix: fehlende Angaben (Messzeitpunkt, Laufzeit, WLAN-Signal) in den empfangenen Daten setzen die Variablen nicht mehr auf 0
   - Fix: Neuberechnung der Gas-Energie: bei mehr als 10000 archivierten Werten je 30 Tage gingen Werte verloren; die Zielvariable wird erst gelöscht, wenn Quelldaten vorhanden sind; Meldung bei fehlendem Archiv
