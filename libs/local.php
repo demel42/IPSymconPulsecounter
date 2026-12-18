@@ -34,18 +34,121 @@ trait PulsecounterLocalLib
     public static $PULSECOUNTER_GAS = 1;
     public static $PULSECOUNTER_WATER = 2;
 
+    // Definition der Variablenprofile des Moduls (auch Grundlage der Darstellungen)
+    private function ModuleVarProfile(string $ident)
+    {
+        switch ($ident) {
+            case 'Pulsecounter.Wifi':
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => ' dBm',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => 'Intensity',
+                    'associations' => [],
+                ];
+                break;
+            case 'Pulsecounter.sec':
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => ' s',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => 'Clock',
+                    'associations' => [],
+                ];
+                break;
+            case 'Pulsecounter.kWh':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' kWh',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => [],
+                ];
+                break;
+            case 'Pulsecounter.kW':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' kW',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => [],
+                ];
+                break;
+            case 'Pulsecounter.m3_h':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' m3/h',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => [],
+                ];
+                break;
+            case 'Pulsecounter.m3':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' m3',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => [],
+                ];
+                break;
+            default:
+                $def = false;
+                break;
+        }
+        return $def;
+    }
+
+    private function ModuleVarProfileNames()
+    {
+        return [
+            'Pulsecounter.Wifi',
+            'Pulsecounter.sec',
+            'Pulsecounter.kWh',
+            'Pulsecounter.kW',
+            'Pulsecounter.m3_h',
+            'Pulsecounter.m3',
+        ];
+    }
+
     private function InstallVarProfiles(bool $reInstall = false)
     {
         if ($reInstall) {
             $this->SendDebug(__FUNCTION__, 'reInstall=' . $this->bool2str($reInstall), 0);
         }
 
-        $this->CreateVarProfile('Pulsecounter.Wifi', VARIABLETYPE_INTEGER, ' dBm', 0, 0, 0, 0, 'Intensity', [], $reInstall);
-        $this->CreateVarProfile('Pulsecounter.sec', VARIABLETYPE_INTEGER, ' s', 0, 0, 0, 0, 'Clock', [], $reInstall);
+        $idents = $this->ModuleVarProfileNames();
+        foreach ($idents as $ident) {
+            $def = $this->ModuleVarProfile($ident);
+            $this->CreateVarProfile($ident, $def['varType'], $def['suffix'], $def['min'], $def['max'], $def['stepSize'], $def['digits'], $def['icon'], $def['associations'], $reInstall);
+        }
+    }
 
-        $this->CreateVarProfile('Pulsecounter.kWh', VARIABLETYPE_FLOAT, ' kWh', 0, 0, 0, 1, '', [], $reInstall);
-        $this->CreateVarProfile('Pulsecounter.kW', VARIABLETYPE_FLOAT, ' kW', 0, 0, 0, 1, '', [], $reInstall);
-        $this->CreateVarProfile('Pulsecounter.m3_h', VARIABLETYPE_FLOAT, ' m3/h', 0, 0, 0, 1, '', [], $reInstall);
-        $this->CreateVarProfile('Pulsecounter.m3', VARIABLETYPE_FLOAT, ' m3', 0, 0, 0, 1, '', [], $reInstall);
+    // Darstellung statt Variablenprofil (aufgerufen von CommonMaintainVariable(), nur wenn Darstellungen gewählt sind)
+    private function ModuleMaintainVariable(string $ident, string $profile, bool $withAction)
+    {
+        $def = $this->ModuleVarProfile($profile);
+        if ($def == false) {
+            return null;
+        }
+        return $this->VarProfile2Presentation($def, $withAction);
     }
 }

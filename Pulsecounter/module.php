@@ -33,10 +33,10 @@ class Pulsecounter extends IPSModule
 
         $this->RegisterPropertyFloat('condensing_value', 0);
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
-
-        $this->InstallVarProfiles(false);
 
         $this->RequireParent('{8062CF2B-600E-41D6-AD4B-1BA66C32D6ED}');
     }
@@ -61,15 +61,34 @@ class Pulsecounter extends IPSModule
             if (IPS_VariableProfileExists('Pulsecounter.KW')) {
                 IPS_DeleteVariableProfile('Pulsecounter.KW');
             }
-            $this->InstallVarProfiles(false);
+            if ($this->UsePresentation() == false) {
+                $this->InstallVarProfiles(false);
+            }
         }
 
         return '';
     }
 
+    public function Migrate($JSONData)
+    {
+        parent::Migrate($JSONData);
+
+        $data = $this->MigrateDecode($JSONData);
+        if ($data == false) {
+            return '';
+        }
+        $changed = $this->MigratePresentationProperty($data);
+        return $changed ? $this->MigrateEncode($data) : '';
+    }
+
     public function ApplyChanges()
     {
         parent::ApplyChanges();
+
+        // Variablenprofile nur ohne Darstellungen anlegen; vorhandene bleiben erhalten
+        if ($this->UsePresentation() == false) {
+            $this->InstallVarProfiles(false);
+        }
 
         $this->MaintainReferences();
 
@@ -146,17 +165,17 @@ class Pulsecounter extends IPSModule
                 default:
                     break;
             }
-            $this->MaintainVariable($ident_a, $this->Translate($desc_a), VARIABLETYPE_FLOAT, $prof_a, $vpos++, $use_a);
-            $this->MaintainVariable($ident_b, $this->Translate($desc_b), VARIABLETYPE_FLOAT, $prof_b, $vpos++, $use_b);
-            $this->MaintainVariable($ident_c, $this->Translate($desc_c), VARIABLETYPE_FLOAT, $prof_c, $vpos++, $use_c);
+            $this->CommonMaintainVariable($ident_a, $this->Translate($desc_a), VARIABLETYPE_FLOAT, $prof_a, $vpos++, $use_a);
+            $this->CommonMaintainVariable($ident_b, $this->Translate($desc_b), VARIABLETYPE_FLOAT, $prof_b, $vpos++, $use_b);
+            $this->CommonMaintainVariable($ident_c, $this->Translate($desc_c), VARIABLETYPE_FLOAT, $prof_c, $vpos++, $use_c);
         }
 
         $vpos = 100;
 
-        $this->MaintainVariable('LastMeasurement', $this->Translate('Last measurement'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
-        $this->MaintainVariable('LastUpdate', $this->Translate('Last update'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
-        $this->MaintainVariable('Uptime', $this->Translate('Uptime'), VARIABLETYPE_INTEGER, 'Pulsecounter.sec', $vpos++, true);
-        $this->MaintainVariable('WifiStrength', $this->Translate('wifi-signal'), VARIABLETYPE_INTEGER, 'Pulsecounter.Wifi', $vpos++, true);
+        $this->CommonMaintainVariable('LastMeasurement', $this->Translate('Last measurement'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
+        $this->CommonMaintainVariable('LastUpdate', $this->Translate('Last update'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
+        $this->CommonMaintainVariable('Uptime', $this->Translate('Uptime'), VARIABLETYPE_INTEGER, 'Pulsecounter.sec', $vpos++, true);
+        $this->CommonMaintainVariable('WifiStrength', $this->Translate('wifi-signal'), VARIABLETYPE_INTEGER, 'Pulsecounter.Wifi', $vpos++, true);
 
         $this->MaintainStatus(IS_ACTIVE);
     }
@@ -222,6 +241,8 @@ class Pulsecounter extends IPSModule
             'caption' => 'Gas condensing value',
         ];
 
+        $formElements[] = $this->GetPresentationFormItem();
+
         return $formElements;
     }
 
@@ -232,7 +253,7 @@ class Pulsecounter extends IPSModule
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             $formActions[] = $this->GetCompleteUpdateFormAction();
 
-            $formActions[] = $this->GetInformationFormAction();
+            $formActions[] = $this->GetInformationFormItem();
             $formActions[] = $this->GetReferencesFormAction();
 
             return $formActions;
@@ -250,10 +271,10 @@ class Pulsecounter extends IPSModule
                     'onClick'   => 'IPS_RequestAction(' . $this->InstanceID . ', "RecalcGasEnergy", "");',
                     'confirm'   => 'This clears the values of "gas energy" and re-creates them new from "gas counter" and "Gas condensing value"',
                 ],
+                $this->GetInformationFormItem(),
             ],
         ];
 
-        $formActions[] = $this->GetInformationFormAction();
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;

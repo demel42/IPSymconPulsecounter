@@ -1,6 +1,6 @@
 # IPSymconPulsecounter
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -24,7 +24,7 @@ Getestet mit der Pulsecounter-Version **34**.
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 6.0
+ - IP-Symcon ab Version 8.0
  - ein Pulsecounter-Zählermodul
 
 ## 3. Installation
@@ -100,6 +100,13 @@ Gemäß der Dokumentation sind die 4 Zähler im Pulsecounter zu konfigurieren (_
 | Zähler 2                              | integer  | -1           | Typ des 2. Zählers |
 | Zähler 3                              | integer  | -1           | Typ des 3. Zählers |
 | Zähler 4                              | integer  | -1           | Typ des 4. Zählers |
+|                                       |          |              | |
+| Darstellungen statt Variablenprofilen | boolean  | _[1]_        | Darstellungen statt Variablenprofilen verwenden (ab Symcon 9.0) _[1]_ |
+
+_[1]_: Darstellungen statt Variablenprofilen<br>
+Die Variablen erhalten statt der Variablenprofile des Moduls (`Pulsecounter.*`) Darstellungen (_Wertanzeige_ mit Einheit und Nachkommastellen).
+Bei Darstellungen legt das Modul keine Variablenprofile an; vorhandene bleiben erhalten und lassen sich im Experten-Bereich mit „Nicht mehr benutzte Variablenprofile löschen“ entfernen (nur Profile, die keine Variable mehr verwendet; Verwendung z. B. in Skripten wird nicht geprüft).
+Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden Instanzen weiterhin Variablenprofile. Eine eigene Darstellung bzw. ein eigenes Profil an einer Variable hat Vorrang. Unter Symcon < 9.0 ist die Einstellung nicht sichtbar.
 
 | Typ          | Wert |
 | :----------- | :--- |
@@ -113,7 +120,7 @@ Falls man die Werte archivieren möchte, ist sinnvollerweise die _Aggregation_ a
 
 #### Variablenprofile
 
-Es werden folgende Variablenprofile angelegt:
+Es werden folgende Variablenprofile angelegt (nur ohne Darstellungen, siehe _[1]_):
 * Integer<br>
 Pulsecounter.sec,
 Pulsecounter.Wifi
