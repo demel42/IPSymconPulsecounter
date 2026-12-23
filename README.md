@@ -120,6 +120,8 @@ Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden 
 In Abhängigkeit von dem _Typ_ werden jeweils 2 Variablen angelegt mit dem entsprechenden Datentyp, jeweils ein Zähler und eine Angabe der aktuellen Leistung/Verbrauch.
 Falls man die Werte archivieren möchte, ist sinnvollerweise die _Aggregation_ auf _Zähler_ einzustellen.
 
+Im Panel _Protokollierung und Debug_ stehen die Schaltflächen _Modul-Informationen_ und _Ressourcenverbrauch_.
+
 #### Variablenprofile
 
 Es werden folgende Variablenprofile angelegt (nur ohne Darstellungen, siehe _[1]_):

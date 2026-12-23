@@ -3,7 +3,7 @@
 		"de": {
 			"Pulsecounter": "Pulsecounter",
 
-			"__function__": "CheckModuleUpdate",
+			"__function: CheckModuleUpdate__": "",
 			"Replace variableprofiles 'Pulsecounter.KWh' by 'Pulsecounter.kWh' and 'Pulsecounter.KW' by 'Pulsecounter.kW'":
 				"Die Variablenprofile 'Pulsecounter.KWh' durch 'Pulsecounter.kWh' und 'Pulsecounter.KW' durch 'Pulsecounter.kW' ersetzen",
 
@@ -14,7 +14,7 @@
 			"Counter 4": "Zähler 4",
 			"Gas condensing value": "Gas-Brennwert",
 
-			"__options__": "counter_?",
+			"__options: counter_?__": "",
 			"unused": "unbenutzt",
 			"Electricity": "Strom",
 			"Gas": "Gas",
@@ -34,7 +34,7 @@
 			"wifi-signal": "Wifi-Signal",
 			"Last update": "letzte Aktualisierung",
 
-			"__action__": "RecalcGasEnergy",
+			"__action: RecalcGasEnergy__": "",
 			"(Re-)build archive-data for \"gas energie\" from \"gas counter\"":
 				"(Neu-)Aufbau von Archivdaten für \"Gasenergie\" aus \"Gaszähler\"",
 			"This clears the values of \"gas energy\" and re-creates them new from \"gas counter\" and \"Gas condensing value\"":

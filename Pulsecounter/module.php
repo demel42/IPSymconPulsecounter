@@ -246,6 +246,8 @@ class Pulsecounter extends IPSModuleStrict
 
         $formElements[] = $this->GetPresentationFormItem();
 
+        $formElements = array_merge($formElements, $this->GetLoggingDebugFormElements());
+
         return $formElements;
     }
 
@@ -274,7 +276,6 @@ class Pulsecounter extends IPSModuleStrict
                     'onClick'   => 'IPS_RequestAction(' . $this->InstanceID . ', "RecalcGasEnergy", "");',
                     'confirm'   => 'This clears the values of "gas energy" and re-creates them new from "gas counter" and "Gas condensing value"',
                 ],
-                $this->GetInformationFormItem(),
             ],
         ];
 
